@@ -53,3 +53,7 @@ progress { width: 100%; height: 12px; accent-color: var(--green); }
 .result { text-align: center; }
 .result h1 { margin: 12px 0; }
 #result-time { font-size: clamp(36px, 11vw, 64px); margin: 14px 0; }
+
+#prompt, #partial { margin: 6px 0; text-align: center; font-size: 14px; }
+#prompt { font-weight: 750; }
+#partial { color: #4d6052; }

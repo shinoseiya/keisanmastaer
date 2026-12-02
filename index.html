@@ -48,7 +48,9 @@
     <div class="game-top"><span id="mode"></span><button id="quit" class="text-button" type="button">やめる</button></div>
     <div class="game-top"><strong id="count"></strong><time id="timer">00:00.0</time></div>
     <progress id="progress" value="0" max="20" aria-label="正解した問題数"></progress>
-    <h1 id="problem" tabindex="-1"></h1>
+    <h1 id="problem"></h1>
+    <p id="partial" hidden></p>
+    <p id="prompt" tabindex="-1" aria-describedby="problem"></p>
     <div id="answer" role="status" aria-label="入力した答え">—</div>
     <p id="feedback" role="status"></p>
     <div id="keypad" aria-label="数字キー">

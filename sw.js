@@ -1,6 +1,6 @@
 const root = self.registration.scope;
 const prefix = `keisan-master:${root}:`;
-const cacheName = prefix + "v1";
+const cacheName = prefix + "v2";
 const assets = [
   "./", "index.html", "style.css", "app.js", "manifest.webmanifest",
   "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch.png",

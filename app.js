@@ -1,9 +1,59 @@
 const total = 20;
+const ones = (number) => number % 10;
+const tens = (number) => number - ones(number);
+const answer = (value, label = "答えを入力") => ({ value, label });
+const levelRule = (description, left, right, accepts, steps) => ({
+  description, left, right, accepts, steps,
+});
+const any = () => true;
+const carry = (a, b) => ones(a) + ones(b) >= 10;
+const borrow = (a, b) => ones(a) < b;
+const add = (a, b) => [answer(a + b)];
+const subtract = (a, b) => [answer(a - b)];
+const multiply = (a, b) => [answer(a * b)];
+const quotient = (a, b) => Math.floor(a / b);
+const divide = (a, b) => [answer(quotient(a, b), "商を入力")];
+const divideWithRemainder = (a, b) => [...divide(a, b), answer(a % b, "あまりを入力")];
+const multiplyByPlace = (number, factor) => [
+  answer(tens(number) * factor, `${tens(number)} × ${factor} の答え`),
+  answer(ones(number) * factor, `${ones(number)} × ${factor} の答え`),
+  answer(number * factor, "2つの答えを足す"),
+];
 const modes = {
-  add: { name: "足し算", symbol: "＋", digits: [[1, 1], [2, 1], [2, 2], [3, 2], [3, 3]], solve: (a, b) => a + b },
-  subtract: { name: "引き算", symbol: "−", digits: [[1, 1], [2, 1], [2, 2], [3, 2], [3, 3]], solve: (a, b) => a - b },
-  multiply: { name: "掛け算", symbol: "×", digits: [[1, 1], [2, 1], [2, 2], [3, 2], [3, 3]], solve: (a, b) => a * b },
-  divide: { name: "割り算", symbol: "÷", digits: [[1, 1], [2, 1], [2, 2], [3, 2], [3, 3]], solve: (a, b) => a / b },
+  add: { name: "足し算", symbol: "＋", levels: [
+    levelRule("1桁＋1桁（繰り上がりあり）", [1, 9], [1, 9], carry, add),
+    levelRule("2桁＋1桁（繰り上がりあり）", [10, 99], [1, 9], carry, add),
+    levelRule("2桁＋2桁（繰り上がりあり・答えは2桁）", [10, 99], [10, 99], (a, b) => carry(a, b) && a + b < 100, add),
+    levelRule("2桁＋2桁（答えは3桁）", [10, 99], [10, 99], (a, b) => a + b >= 100, add),
+    levelRule("十の位と一の位を別々に足す", [10, 99], [10, 99], any, (a, b) => [
+      answer(tens(a) + tens(b), `${tens(a)} ＋ ${tens(b)} の答え`),
+      answer(ones(a) + ones(b), `${ones(a)} ＋ ${ones(b)} の答え`),
+      answer(a + b, "2つの答えを足す"),
+    ]),
+  ] },
+  subtract: { name: "引き算", symbol: "−", levels: [
+    levelRule("1桁−1桁", [1, 9], [1, 9], (a, b) => a >= b, subtract),
+    levelRule("末尾が0の2桁−1桁", [20, 90], [1, 9], (a) => ones(a) === 0, subtract),
+    levelRule("2桁−1桁（繰り下がりなし）", [10, 99], [1, 9], (a, b) => !borrow(a, b), subtract),
+    levelRule("繰り下がりあり・答えの一の位だけ", [11, 99], [1, 9], borrow, (a, b) => [
+      answer(ones(a - b), "答えの一の位だけを入力"),
+    ]),
+    levelRule("2桁−1桁（繰り下がりあり）", [11, 99], [1, 9], borrow, subtract),
+  ] },
+  multiply: { name: "掛け算", symbol: "×", levels: [
+    levelRule("1桁×1桁", [1, 9], [1, 9], any, multiply),
+    levelRule("末尾が0の2桁×1桁", [10, 90], [1, 9], (a) => ones(a) === 0, multiply),
+    levelRule("2桁×1桁を位ごとに計算", [11, 99], [2, 9], (a) => ones(a) !== 0, multiplyByPlace),
+    levelRule("1桁×2桁を位ごとに計算", [2, 9], [11, 99], (a, b) => ones(b) !== 0, (a, b) => multiplyByPlace(b, a)),
+    levelRule("2桁×1桁の答えを直接入力", [11, 99], [2, 9], (a) => ones(a) !== 0, multiply),
+  ] },
+  divide: { name: "割り算", symbol: "÷", levels: [
+    levelRule("2桁÷1桁（商は1桁・あまりなし）", [10, 99], [2, 9], (a, b) => quotient(a, b) < 10 && a % b === 0, divide),
+    levelRule("2桁÷1桁（商は1桁・あまりあり）", [10, 99], [2, 9], (a, b) => quotient(a, b) < 10 && a % b !== 0, divideWithRemainder),
+    levelRule("末尾が0の3桁÷1桁（商は10の倍数）", [100, 810], [2, 9], (a, b) => a % (10 * b) === 0 && quotient(a, b) < 100, divide),
+    levelRule("2桁÷1桁（商は2桁・あまりなし）", [10, 99], [2, 9], (a, b) => quotient(a, b) >= 10 && a % b === 0, divide),
+    levelRule("2桁÷1桁（商は2桁・あまりあり）", [10, 99], [2, 9], (a, b) => quotient(a, b) >= 10 && a % b !== 0, divideWithRemainder),
+  ] },
 };
 const element = (id) => document.getElementById(id);
 const choice = (name) => document.querySelector(`input[name="${name}"]:checked`).value;
@@ -16,7 +66,7 @@ function formatTime(tenths) {
 }
 
 function bestKey(operation, level) {
-  return `keisan-master.best.${operation}.${level}`;
+  return `keisan-master.best.v2.${operation}.${level}`;
 }
 
 function readBest(key) {
@@ -32,32 +82,28 @@ function readBest(key) {
 function refreshSetup() {
   const operation = choice("operation");
   const level = Number(choice("level"));
-  const [left, right] = modes[operation].digits[level - 1];
-  element("level-note").textContent = operation === "divide"
-    ? `商が${left}桁、割る数が${right}桁（あまりなし）`
-    : `${left}桁 ${modes[operation].symbol} ${right}桁`;
+  element("level-note").textContent = modes[operation].levels[level - 1].description;
   const best = readBest(bestKey(operation, level));
   element("best").textContent = best === null ? "—" : formatTime(best);
 }
 
-function randomNumber(digits) {
-  const minimum = 10 ** (digits - 1);
-  return minimum + Math.floor(Math.random() * (10 ** digits - minimum));
-}
-
 function makeQuestions(operation, level) {
   const mode = modes[operation];
-  const [left, right] = mode.digits[level - 1];
-  const questions = new Map();
-  while (questions.size < total) {
-    let a = randomNumber(left);
-    let b = randomNumber(right);
-    if (operation === "subtract" && a < b) [a, b] = [b, a];
-    if (operation === "divide") a *= b;
-    const expression = `${a} ${mode.symbol} ${b}`;
-    questions.set(expression, { expression, answer: mode.solve(a, b) });
+  const rule = mode.levels[level - 1];
+  const candidates = [];
+  for (let a = rule.left[0]; a <= rule.left[1]; a += 1) {
+    for (let b = rule.right[0]; b <= rule.right[1]; b += 1) {
+      if (rule.accepts(a, b)) candidates.push([a, b]);
+    }
   }
-  return [...questions.values()];
+  for (let index = 0; index < total; index += 1) {
+    const pick = index + Math.floor(Math.random() * (candidates.length - index));
+    [candidates[index], candidates[pick]] = [candidates[pick], candidates[index]];
+  }
+  return candidates.slice(0, total).map(([a, b]) => ({
+    expression: `${a} ${mode.symbol} ${b}`,
+    steps: rule.steps(a, b),
+  }));
 }
 
 function show(screen) {
@@ -71,8 +117,18 @@ function currentTime() {
 function renderQuestion() {
   element("count").textContent = `${game.index + 1} / ${total} 問`;
   element("progress").value = game.index;
-  element("problem").textContent = game.questions[game.index].expression;
-  element("problem").focus({ preventScroll: true });
+  const question = game.questions[game.index];
+  const step = question.steps[game.step];
+  element("problem").textContent = question.expression;
+  element("prompt").textContent = question.steps.length > 1
+    ? `${game.step + 1}/${question.steps.length}　${step.label}`
+    : step.label;
+  const completed = question.steps.slice(0, game.step).map(({ value }) => value);
+  element("partial").hidden = completed.length === 0;
+  element("partial").textContent = question.steps.length === 2
+    ? `商 ${completed[0] ?? ""}`
+    : completed.join(" ＋ ");
+  element("prompt").focus({ preventScroll: true });
 }
 
 function start() {
@@ -84,6 +140,7 @@ function start() {
     mode: `${modes[operation].name}・レベル ${level}`,
     questions: makeQuestions(operation, level),
     index: 0,
+    step: 0,
     entry: "",
   };
   element("mode").textContent = game.mode;
@@ -128,10 +185,15 @@ function handleKey(key) {
       element("feedback").textContent = "答えを入力してください。";
       return;
     }
-    if (Number(game.entry) !== game.questions[game.index].answer) {
+    const { steps } = game.questions[game.index];
+    if (Number(game.entry) !== steps[game.step].value) {
       element("feedback").textContent = "もう一度計算してみよう。";
     } else {
-      game.index += 1;
+      game.step += 1;
+      if (game.step === steps.length) {
+        game.index += 1;
+        game.step = 0;
+      }
       if (game.index === total) {
         finish();
         return;
